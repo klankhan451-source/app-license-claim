@@ -36,7 +36,7 @@
     <label for="email">Purchase email</label>
     <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
 
-    <label for="key">Claim key (from your purchase delivery message)</label>
+    <label for="key">Claim key</label>
     <input id="key" type="text" placeholder="Enter the claim key">
 
     <button id="go" type="button">Get My License Code</button>
@@ -68,9 +68,17 @@
   };
 
   var params = new URLSearchParams(window.location.search);
-  var preselect = params.get('app');
+  var preselect = params.get('app') || params.get('product');
   if (preselect && APPS[preselect]) {
     document.getElementById('product').value = preselect;
+  }
+  var emailParam = params.get('email');
+  if (emailParam) {
+    document.getElementById('email').value = emailParam;
+  }
+  var keyParam = params.get('key');
+  if (keyParam) {
+    document.getElementById('key').value = keyParam;
   }
 
   var lastCode = '';
