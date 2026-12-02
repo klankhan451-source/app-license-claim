@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claim Your License Code</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 28px; max-width: 460px; width: 100%; }
+  h1 { font-size: 20px; margin: 0 0 6px; color: #f8fafc; }
+  p.sub { font-size: 13px; color: #94a3b8; margin: 0 0 20px; line-height: 1.5; }
+  label { display: block; font-size: 12px; font-weight: 600; margin: 14px 0 6px; color: #cbd5e1; }
+  input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #f1f5f9; font-size: 14px; }
+  button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 10px; background: #059669; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .result { margin-top: 18px; padding: 14px; border-radius: 10px; background: #052e22; border: 1px solid #059669; display: none; }
+  .result .code { font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #6ee7b7; letter-spacing: .5px; word-break: break-all; }
+  .result p { font-size: 12px; color: #a7f3d0; line-height: 1.55; margin: 8px 0 0; }
+  .error { margin-top: 14px; padding: 11px; border-radius: 10px; background: #450a0a; border: 1px solid #b91c1c; color: #fca5a5; font-size: 13px; display: none; }
+  .copy { margin-top: 10px; background: #065f46; }
+  a { color: #38bdf8; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="title">Claim Your License Code</h1>
+    <p class="sub">Enter the email address you used for your purchase. You will receive your personal Pro license code — one code per purchase email. Then open the app, sign in, and paste the code in Settings to unlock Pro.</p>
+
+    <label for="product">Product</label>
+    <select id="product">
+      <option value="snap">SnapLedger AI (receipt scanner)</option>
+      <option value="listing">Listing Launch Studio AI</option>
+    </select>
+
+    <label for="email">Purchase email</label>
+    <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
+
+    <label for="key">Claim key (from your purchase delivery message)</label>
+    <input id="key" type="text" placeholder="Enter the claim key">
+
+    <button id="go" type="button">Get My License Code</button>
+
+    <div class="error" id="err"></div>
+
+    <div class="result" id="result">
+      <div>Your license code:</div>
+      <div class="code" id="code"></div>
+      <button class="copy" id="copyBtn" type="button">Copy Code</button>
+      <p id="nextSteps"></p>
+    </div>
+  </div>
+
+<script>
+  var APPS = {
+    snap: {
+      name: 'SnapLedger AI',
+      claimUrl: 'https://snapledger-ai-production.up.railway.app/api/license/claim',
+      appUrl: 'https://snapledger-ai-production.up.railway.app/',
+      where: 'Open SnapLedger AI, sign in, go to Settings (Export & Settings tab) and paste the code in the "Have a Pro license code?" box.'
+    },
+    listing: {
+      name: 'Listing Launch Studio AI',
+      claimUrl: 'https://listing-launch-studio-ai-production.up.railway.app/api/license/claim',
+      appUrl: 'https://listing-launch-studio-ai-production.up.railway.app/',
+      where: 'Open Listing Launch Studio AI, sign in, go to Account Settings and paste the code in the Pro License box.'
+    }
+  };
+
+  var params = new URLSearchParams(window.location.search);
+  var preselect = params.get('app');
+  if (preselect && APPS[preselect]) {
+    document.getElementById('product').value = preselect;
+  }
+
+  var lastCode = '';
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    if (lastCode && navigator.clipboard) {
+      navigator.clipboard.writeText(lastCode);
+      document.getElementById('copyBtn').textContent = 'Copied!';
+      setTimeout(function () { document.getElementById('copyBtn').textContent = 'Copy Code'; }, 1500);
+    }
+  });
+
+  document.getElementById('go').addEventListener('click', function () {
+    var appKey = document.getElementById('product').value;
+    var app = APPS[appKey];
+    var email = document.getElementById('email').value.trim();
+    var key = document.getElementById('key').value.trim();
+    var err = document.getElementById('err');
+    var result = document.getElementById('result');
+    var btn = document.getElementById('go');
+    err.style.display = 'none';
+    result.style.display = 'none';
+    if (!email || !key) {
+      err.textContent = 'Please enter both your purchase email and the claim key.';
+      err.style.display = 'block';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+    fetch(app.claimUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, claimKey: key })
+    })
+      .then(function (res) {
+        return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+      })
+      .then(function (out) {
+        btn.disabled = false;
+        btn.textContent = 'Get My License Code';
+        if (!out.ok || !out.data.code) {
+          err.textContent = (out.data && out.data.error) || 'Something went wrong. Please try again.';
+          err.style.display = 'block';
+          return;
+        }
+        lastCode = out.data.code;
+        document.getElementById('code').textContent = out.data.code;
+        document.getElementById('nextSteps').innerHTML =
+          'How to activate: ' + app.where + ' App link: <a href="' + app.appUrl + '" target="_blank" rel="noopener">' + app.appUrl + '</a>';
+        result.style.display = 'block';
+      })
+      .catch(function () {
+        btn.disabled = false;
+        btn.textContent = 'Get My License Code';
+        err.textContent = 'Network error. Please check your connection and try again.';
+        err.style.display = 'block';
+      });
+  });
+</script>
+</body>
+</html>
